@@ -63,10 +63,6 @@ document.getElementById('back-to-info').addEventListener('click', () => {
   history.pushState(null, '', location.pathname + location.search);
   showView();
 });
-document.getElementById('complete-home').addEventListener('click', () => {
-  history.pushState(null, '', location.pathname + location.search);
-  showView();
-});
 window.addEventListener('hashchange', showView);
 window.addEventListener('popstate', event => {
   if (location.hash === '#apply' && event.state && event.state.step) currentStep = event.state.step;
