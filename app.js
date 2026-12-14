@@ -17,6 +17,8 @@ const CELLS = {
 };
 const customGroupInput = document.getElementById('custom-group');
 let customGroup = false;
+const HIGH_SCHOOL = '고등부'; // 참가비 50,000원 고정, 셀 선택 없음
+const skipsCell = () => customGroup || inputs.youthGroup.value === HIGH_SCHOOL;
 let returnToReview = false;
 let showRrn = false;
 let allowUnload = false;
@@ -33,7 +35,7 @@ form.action = FORM_ENDPOINT;
 function activeSteps() {
   const attendance = inputs.attendance.value;
   return allSteps.filter(key =>
-    (key !== 'cell' || !customGroup) &&
+    (key !== 'cell' || !skipsCell()) &&
     (key !== 'days' || attendance === '부분') &&
     (key !== 'arrival' || inputs.transport.value === '자차')
   );
@@ -104,6 +106,7 @@ function trustedScriptOrigin(origin) {
 }
 
 function showCompletion() {
+  const highSchool = inputs.youthGroup.value === HIGH_SCHOOL;
   clearTimeout(responseTimer);
   pendingRequestId = null;
   form.reset();
@@ -125,14 +128,23 @@ function showCompletion() {
   history.replaceState(null, '', location.pathname + location.search + '#complete');
   document.title = '신청 완료 · 2027 More Than Able';
   scrollToTop();
-  updateFeeNotice();
+  updateFeeNotice(highSchool);
   document.getElementById('complete-title').focus({ preventScroll: true });
 }
 
 // 완료 화면이 뜨는 시점(한국 시간)이 12월 14일 0시 이전이면 얼리버드 50,000원, 이후면 60,000원
-function updateFeeNotice() {
-  const early = Date.now() < Date.parse('2026-12-14T00:00:00+09:00');
+function updateFeeNotice(highSchool) {
   const pill = document.getElementById('fee-pill');
+  if (highSchool) {
+    pill.textContent = '고등부';
+    pill.classList.remove('late');
+    pill.classList.add('high');
+    document.getElementById('fee-amount').textContent = '50,000원';
+    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 고등부 참가비는 50,000원으로 고정이에요.';
+    return;
+  }
+  pill.classList.remove('high');
+  const early = Date.now() < Date.parse('2026-12-14T00:00:00+09:00');
   pill.textContent = early ? '얼리버드' : '일반';
   pill.classList.toggle('late', !early);
   document.getElementById('fee-amount').textContent = early ? '50,000원' : '60,000원';
@@ -404,7 +416,7 @@ function renderSummary() {
   const attendanceLabels = { '전': '전 일정', '부분': '부분 참석' };
   const rows = [
     ['소속', inputs.youthGroup.value, 'youthGroup'],
-    ...(customGroup ? [] : [['소속 셀', inputs.cell.value, 'cell']]),
+    ...(skipsCell() ? [] : [['소속 셀', inputs.cell.value, 'cell']]),
     ['이름', inputs.name.value.trim(), 'name'],
     ['연락처', inputs.phone.value.trim(), 'phone'],
     ['주민등록번호', showRrn ? inputs.rrn.value : inputs.rrn.value.replace(/^(\d{6}-\d)\d{6}$/, '$1******'), 'rrn'],
@@ -514,7 +526,7 @@ function renderStep() {
 function validateStep(key) {
   if (key === 'youthGroup') {
     if (customGroup) { if (!inputs.youthGroup.value) return '소속을 입력해 주세요.'; }
-    else if (!CELLS[inputs.youthGroup.value]) return '소속을 선택해 주세요.';
+    else if (!CELLS[inputs.youthGroup.value] && inputs.youthGroup.value !== HIGH_SCHOOL) return '소속을 선택해 주세요.';
   }
   if (key === 'cell' && !(CELLS[inputs.youthGroup.value] || []).includes(inputs.cell.value)) return '소속 셀을 선택해 주세요.';
   if (key === 'name' && !inputs.name.value.trim()) return '이름을 입력해 주세요.';

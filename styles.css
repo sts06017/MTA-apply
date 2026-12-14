@@ -101,3 +101,11 @@ body.motion-ready .poster{animation:hero-in .85s .1s both}
 .option .soon{margin-left:auto;flex:none;padding:3px 10px;border-radius:99px;background:#dcdcf0;color:#5b5a86;font-size:12px;font-weight:700;white-space:nowrap}
 
 .done-warn{margin-bottom:4px}
+
+.option .fee-tag{margin-left:auto;flex:none;padding:3px 10px;border-radius:99px;background:#e4e4fa;color:#050344;font-size:12px;font-weight:700;white-space:nowrap}
+.info-card p.hs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;width:fit-content;max-width:100%;margin-top:14px;padding:8px 11px;background:#fff;border:2px solid var(--navy);border-radius:9px;box-shadow:3px 3px 0 var(--orange);font-size:13px;line-height:1.4}
+.info-card p.hs b{font-weight:900}.info-card p.hs em{font-style:normal;font-weight:900;color:#d63f06}
+.hs-tag{padding:2px 7px;border-radius:99px;background:var(--orange);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.05em}
+.done-pill.high{background:#050344}
+.info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:380px){.info-grid{grid-template-columns:1fr}}
