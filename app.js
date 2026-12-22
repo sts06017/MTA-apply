@@ -656,18 +656,36 @@ if (!reduceMotion.matches && 'IntersectionObserver' in window) {
 (function initIntro() {
   const root = document.documentElement;
   if (!root.classList.contains('intro-on')) return;
+  const intro = document.getElementById('intro');
   const video = document.getElementById('intro-video');
   const skip = document.getElementById('intro-skip');
+  const toggle = document.getElementById('intro-toggle');
   const sound = document.getElementById('intro-sound');
-  const soundLabel = document.getElementById('intro-sound-label');
+  const fullscreenButton = document.getElementById('intro-fs');
   const play = document.getElementById('intro-play');
+  const hint = document.getElementById('intro-hint');
   const bar = document.getElementById('intro-bar');
   let closed = false;
+  let hintTimer = null;
+
+  const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const canFullscreen = !!(intro.requestFullscreen || intro.webkitRequestFullscreen || video.webkitEnterFullscreen);
+
+  function leaveFullscreen() {
+    if (fullscreenElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { try { Promise.resolve(exit.call(document)).catch(() => {}); } catch (error) { /* 무시 */ } }
+    }
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (error) { /* 무시 */ }
+  }
 
   function close() {
     if (closed) return;
     closed = true;
     try { sessionStorage.setItem('mta-intro-seen', '1'); } catch (error) { /* 저장이 막혀도 계속 진행 */ }
+    clearTimeout(hintTimer);
+    hint.hidden = true;
+    leaveFullscreen();
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -677,22 +695,85 @@ if (!reduceMotion.matches && 'IntersectionObserver' in window) {
     if (poster) { poster.style.animation = 'none'; void poster.offsetWidth; poster.style.animation = ''; }
   }
 
+  function setPausedUi(paused) {
+    toggle.dataset.paused = String(paused);
+    const label = paused ? '재생' : '일시정지';
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+  }
+
+  function togglePlayback() {
+    if (video.paused) video.play().catch(() => { play.hidden = false; });
+    else video.pause();
+  }
+
+  // 전체 화면: 브라우저 주소창·탭이 사라집니다. 지원하는 기기에서는 가로 화면으로 고정합니다.
+  function enterFullscreen() {
+    if (intro.requestFullscreen || intro.webkitRequestFullscreen) {
+      const request = intro.requestFullscreen || intro.webkitRequestFullscreen;
+      Promise.resolve(request.call(intro)).then(() => {
+        try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (error) { /* 무시 */ }
+      }).catch(() => {});
+    } else if (video.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen(); // 아이폰: 기본 플레이어 전체 화면
+    }
+  }
+
+  function syncFullscreen() {
+    const active = fullscreenElement() === intro;
+    fullscreenButton.setAttribute('aria-pressed', String(active));
+    const label = active ? '전체 화면 종료' : '전체 화면';
+    fullscreenButton.setAttribute('aria-label', label);
+    fullscreenButton.title = label;
+    if (active) hint.hidden = true;
+    else { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (error) { /* 무시 */ } }
+  }
+
   skip.addEventListener('click', close);
   video.addEventListener('ended', close);
   video.addEventListener('error', close);
-  document.addEventListener('keydown', event => { if (!closed && event.key === 'Escape') close(); });
-  video.addEventListener('playing', () => { video.classList.add('is-playing'); play.hidden = true; });
+  document.addEventListener('keydown', event => {
+    if (closed) return;
+    if (event.key === 'Escape') close();
+    else if ((event.key === ' ' || event.key === 'k') && event.target.tagName !== 'BUTTON') { event.preventDefault(); togglePlayback(); }
+  });
+  video.addEventListener('playing', () => { video.classList.add('is-playing'); play.hidden = true; setPausedUi(false); });
+  video.addEventListener('play', () => setPausedUi(false));
+  video.addEventListener('pause', () => { if (!video.ended) setPausedUi(true); });
   video.addEventListener('timeupdate', () => { if (video.duration) bar.style.width = (video.currentTime / video.duration * 100) + '%'; });
+  video.addEventListener('click', togglePlayback);
+  toggle.addEventListener('click', togglePlayback);
   sound.addEventListener('click', () => {
     video.muted = !video.muted;
     sound.setAttribute('aria-pressed', String(!video.muted));
-    soundLabel.textContent = video.muted ? '소리 켜기' : '소리 끄기';
+    const label = video.muted ? '소리 켜기' : '소리 끄기';
+    sound.setAttribute('aria-label', label);
+    sound.title = label;
   });
   play.addEventListener('click', () => { video.play().catch(close); });
 
+  if (canFullscreen) {
+    fullscreenButton.hidden = false;
+    fullscreenButton.addEventListener('click', () => {
+      if (fullscreenElement() === intro) leaveFullscreen();
+      else enterFullscreen();
+    });
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    // 휴대폰을 가로로 돌렸을 때 주소창이 보이면 전체 화면 버튼을 안내합니다.
+    const landscape = window.matchMedia('(orientation: landscape)');
+    const coarse = window.matchMedia('(pointer: coarse)');
+    landscape.addEventListener('change', event => {
+      if (closed || !event.matches || !coarse.matches || fullscreenElement()) return;
+      hint.hidden = false;
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => { hint.hidden = true; }, 4500);
+    });
+  }
+
   video.src = 'assets/intro.mp4';
   const started = video.play();
-  if (started && started.catch) started.catch(() => { play.hidden = false; });
+  if (started && started.catch) started.catch(() => { play.hidden = false; setPausedUi(true); });
 })();
 
 showView();
