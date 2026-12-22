@@ -652,4 +652,47 @@ if (!reduceMotion.matches && 'IntersectionObserver' in window) {
   document.getElementById('fee-footnote').hidden = true;
 })();
 
+// 소개 영상: 건너뛰기를 누르거나 영상이 끝나면 홈 화면으로 이동합니다.
+(function initIntro() {
+  const root = document.documentElement;
+  if (!root.classList.contains('intro-on')) return;
+  const video = document.getElementById('intro-video');
+  const skip = document.getElementById('intro-skip');
+  const sound = document.getElementById('intro-sound');
+  const soundLabel = document.getElementById('intro-sound-label');
+  const play = document.getElementById('intro-play');
+  const bar = document.getElementById('intro-bar');
+  let closed = false;
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    try { sessionStorage.setItem('mta-intro-seen', '1'); } catch (error) { /* 저장이 막혀도 계속 진행 */ }
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    root.classList.remove('intro-on');
+    window.scrollTo(0, 0);
+    const poster = document.querySelector('.poster');
+    if (poster) { poster.style.animation = 'none'; void poster.offsetWidth; poster.style.animation = ''; }
+  }
+
+  skip.addEventListener('click', close);
+  video.addEventListener('ended', close);
+  video.addEventListener('error', close);
+  document.addEventListener('keydown', event => { if (!closed && event.key === 'Escape') close(); });
+  video.addEventListener('playing', () => { video.classList.add('is-playing'); play.hidden = true; });
+  video.addEventListener('timeupdate', () => { if (video.duration) bar.style.width = (video.currentTime / video.duration * 100) + '%'; });
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted;
+    sound.setAttribute('aria-pressed', String(!video.muted));
+    soundLabel.textContent = video.muted ? '소리 켜기' : '소리 끄기';
+  });
+  play.addEventListener('click', () => { video.play().catch(close); });
+
+  video.src = 'assets/intro.mp4';
+  const started = video.play();
+  if (started && started.catch) started.catch(() => { play.hidden = false; });
+})();
+
 showView();
