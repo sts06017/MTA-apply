@@ -6,7 +6,7 @@ const SHEET_NAME = '신청내역';
 const ALLOWED_DAYS = ['2027-01-22', '2027-01-23'];
 const SITE_ORIGIN = 'https://sts06017.github.io';
 const OLD_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
-const NEW_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const NEW_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 const OLD_SIZE_COLUMN = '옷 사이즈';
 const NEW_SIZE_COLUMN = '새 단체티 사이즈';
 // 시트 1행 열 제목 (현재 시트 제목과 SETUP.md 제목을 모두 인식)
