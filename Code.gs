@@ -5,6 +5,28 @@
 const SHEET_NAME = '신청내역';
 const ALLOWED_DAYS = ['2027-01-22', '2027-01-23'];
 const SITE_ORIGIN = 'https://sts06017.github.io';
+const OLD_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+const NEW_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
+const OLD_SIZE_COLUMN = '옷 사이즈';
+const NEW_SIZE_COLUMN = '새 단체티 사이즈';
+// 시트 1행 열 제목 (현재 시트 제목과 SETUP.md 제목을 모두 인식)
+const COLUMN_HEADERS = {
+  submittedAt: ['접수시각', '접수시간'],
+  youthGroup: ['청년구분(하이/홀리)', '청년구분'],
+  cell: ['소속셀'],
+  name: ['이름'],
+  phone: ['연락처', '전화번호'],
+  rrn: ['주민번호'],
+  oldSize: [OLD_SIZE_COLUMN, '단체티사이즈'],
+  newSize: [NEW_SIZE_COLUMN],
+  attendance: ['참석구분(전,부분)', '참석구분'],
+  days: ['참석날짜'],
+  arrival: ['도착 예정 시간', '도착예정시간'],
+  transport: ['이동수단(자차/버스)', '이동수단'],
+  sleep: ['취침여부'],
+  prayer: ['기도제목'],
+  request: ['요청사항']
+};
 
 function doGet(e) {
   const requestId = safeRequestId(e && e.parameter && e.parameter.mtaProbe);
@@ -26,7 +48,9 @@ function doPost(e) {
     const rrn = clean(p.rrn, 14);
     const arrival = clean(p.arrival, 5);
     const sleep = clean(p.sleep, 10);
-    const size = clean(p.size, 5);
+    // 새 신청서는 newSize(새 업체 기준), 예전 화면이 캐시된 경우만 size(구 기준)를 보냅니다.
+    const newSize = clean(p.newSize, 5);
+    const oldSize = newSize ? '' : clean(p.size, 5);
     const prayer = clean(p.prayer, 500);
     const request = clean(p.request, 500);
 
@@ -37,7 +61,7 @@ function doPost(e) {
     if (!['자차', '버스'].includes(transport)) throw new Error('invalid');
     if (transport === '자차' ? !/^\d{2}:\d{2}$/.test(arrival) : arrival) throw new Error('invalid');
     if (!['취침', '취침 안 함'].includes(sleep)) throw new Error('invalid');
-    if (!['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'].includes(size)) throw new Error('invalid');
+    if (newSize ? !NEW_SIZES.includes(newSize) : !OLD_SIZES.includes(oldSize)) throw new Error('invalid');
     if (!days.length || days.some(day => !ALLOWED_DAYS.includes(day))) throw new Error('invalid');
     if (new Set(days).size !== days.length) throw new Error('invalid');
     if (attendance === '전' && days.length !== ALLOWED_DAYS.length) throw new Error('invalid');
@@ -50,16 +74,26 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      const row = [
-        new Date(), youthGroup, cell, name,
-        phone, rrn, size, attendance,
-        days.join(', '), arrival, transport,
-        sleep, prayer, request
-      ];
+      // 열 순서가 아니라 1행의 열 제목을 보고 저장합니다. 중간에 열을 추가해도 값이 밀리지 않아요.
+      const newSizeCol = ensureNewSizeColumn(sheet);
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim());
+      const values = {
+        submittedAt: new Date(), youthGroup: youthGroup, cell: cell, name: name,
+        phone: phone, rrn: rrn, oldSize: oldSize, newSize: newSize, attendance: attendance,
+        days: days.join(', '), arrival: arrival, transport: transport,
+        sleep: sleep, prayer: prayer, request: request
+      };
+      const row = new Array(headers.length).fill('');
+      Object.keys(COLUMN_HEADERS).forEach(function (key) {
+        const col = key === 'newSize' ? newSizeCol - 1 : headers.findIndex(h => COLUMN_HEADERS[key].includes(h));
+        if (col < 0) throw new Error('missing-column:' + key);
+        row[col] = values[key];
+      });
       const target = sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length);
       // 접수시간을 제외한 모든 칸을 텍스트로 저장합니다. 전화번호 앞자리 0이 사라지지 않고, 수식 문자(=, + 등)로 시작해도 실행되지 않습니다.
       target.setNumberFormat('@');
-      sheet.getRange(target.getRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+      const timeCol = headers.findIndex(h => COLUMN_HEADERS.submittedAt.includes(h)) + 1;
+      sheet.getRange(target.getRow(), timeCol).setNumberFormat('yyyy-mm-dd hh:mm:ss');
       target.setValues([row]);
     } finally {
       lock.releaseLock();
@@ -69,6 +103,18 @@ function doPost(e) {
     console.error('Submission failed: ' + error.message);
     return resultPage('error', requestId);
   }
+}
+
+// '새 단체티 사이즈' 열이 없으면 '옷 사이즈' 바로 오른쪽에 만들고, 그 열 번호를 돌려줍니다.
+function ensureNewSizeColumn(sheet) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim());
+  const existing = headers.indexOf(NEW_SIZE_COLUMN);
+  if (existing >= 0) return existing + 1;
+  const oldCol = headers.findIndex(h => COLUMN_HEADERS.oldSize.includes(h));
+  if (oldCol < 0) throw new Error('missing-column:oldSize');
+  sheet.insertColumnAfter(oldCol + 1);
+  sheet.getRange(1, oldCol + 2).setValue(NEW_SIZE_COLUMN).setFontWeight('bold').setBackground('#FFF4CC');
+  return oldCol + 2;
 }
 
 function clean(value, maxLength) {

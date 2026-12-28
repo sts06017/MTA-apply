@@ -10,7 +10,7 @@ const SUB_OF = { cell: 'youthGroup', days: 'attendance', arrival: 'transport' };
 const mainSteps = allSteps.filter(key => !SUB_OF[key]);
 const inputs = Object.fromEntries(['youthGroup', 'name', 'cell', 'phone', 'rrn', 'attendance', 'transport', 'arrival', 'sleep', 'size', 'prayer', 'request', 'consent'].map(id => [id, document.getElementById(id)]));
 const dayInputs = [...document.querySelectorAll('input[name="days"]')];
-const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
 const CELLS = {
   '에임홀리': ['관용셀', '희영셀', '서우셀', '설희셀', '하은셀', '병민셀', '프렌즈팀', '없음'],
   '에임하이': ['서영셀', '효성셀', '지민셀', '수빈셀', '프렌즈팀', '없음']
