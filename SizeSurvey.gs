@@ -26,16 +26,17 @@ const OLD_SIZE_HEADER = '옷 사이즈';
 const NEW_SIZE_HEADER = '새 단체티 사이즈';
 const NAME_HEADER = '이름';
 const PHONE_HEADER = '연락처';
-const CHART_IMAGE_ID = '1KsjGwdtSLv5pBR9zNNuBMJ-JVBuUH_8o'; // 드라이브에 올려 둔 사이즈표 이미지
+const CHART_IMAGE_ID = '1MUi8Jk34VZiG8MJStgPekFwmkdpKxRDz'; // 드라이브에 올려 둔 사이즈 정보 이미지
 
 const SIZE_CHOICES = [
-  'XS (85) · 기존 S(85) 크기',
-  'S (90) · 기존 M(90) 크기',
-  'M (95) · 기존 L(95) 크기',
-  'L (100) · 기존 XL(100) 크기',
-  'XL (105) · 기존 2XL(105) 크기',
-  '2XL (110) · 기존 3XL(110) 크기',
-  '3XL (115) · 기존 4XL(115) 크기'
+  'XS (85) · 가슴단면 46 · 총길이 63',
+  'S (90) · 가슴단면 49 · 총길이 66',
+  'M (95) · 가슴단면 52 · 총길이 70',
+  'L (100) · 가슴단면 55 · 총길이 74',
+  'XL (105) · 가슴단면 58 · 총길이 78',
+  '2XL (110) · 가슴단면 61 · 총길이 82',
+  '3XL (115) · 가슴단면 64 · 총길이 84',
+  '4XL (120) · 가슴단면 67 · 총길이 84'
 ];
 
 function setupSizeSurvey() {
@@ -72,9 +73,7 @@ function setupSizeSurvey() {
 
   const form = FormApp.create('2027 More than Able 단체티 사이즈 재조사');
   form.setDescription(
-    '단체티 업체가 바뀌면서 사이즈 표기가 한 치수씩 달라졌어요. 같은 크기를 입으려면 신청서에 적은 사이즈보다 한 치수 작은 표기를 고르면 돼요.\n' +
-    '예) 신청서에 L을 적었다면 새 사이즈 M(95)이 같은 크기예요.\n\n' +
-    '· 가슴단면은 거의 같고, 새 L 이상은 총길이가 2~5cm 길어져요. 아래 사이즈표를 꼭 확인해 주세요.\n' +
+    '단체티 업체가 바뀌어 사이즈를 다시 조사해요. 아래 사이즈 정보(cm)를 보고 새 사이즈를 골라 주세요.\n\n' +
     '· 이름과 전화번호는 신청서에 적은 그대로 써 주세요. 신청 내역과 맞춰 보는 데만 써요.\n' +
     '· 다시 제출하면 마지막 응답으로 바뀌어요.\n' +
     '· 사이즈 교환은 원칙적으로 어려워요.'
@@ -89,14 +88,14 @@ function setupSizeSurvey() {
   form.addTextItem().setTitle('전화번호').setHelpText('신청서에 적은 번호 그대로').setValidation(phoneValidation).setRequired(true);
 
   try {
-    form.addImageItem().setTitle('새 단체티 사이즈표').setImage(DriveApp.getFileById(CHART_IMAGE_ID).getBlob());
+    form.addImageItem().setTitle('단체티 사이즈 정보 (cm)').setImage(DriveApp.getFileById(CHART_IMAGE_ID).getBlob());
   } catch (err) {
     Logger.log('사이즈표 이미지를 넣지 못했어요: ' + err);
   }
 
   form.addMultipleChoiceItem()
     .setTitle('새 단체티 사이즈')
-    .setHelpText('기존에 입던 크기와 같은 걸 원하면 신청서 사이즈 옆에 적힌 새 사이즈를 골라 주세요.')
+    .setHelpText('치수는 cm 기준이에요. 측정 방법에 따라 2~3cm 오차가 있을 수 있어요.')
     .setChoiceValues(SIZE_CHOICES)
     .setRequired(true);
 
