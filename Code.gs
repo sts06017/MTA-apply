@@ -9,6 +9,11 @@ const OLD_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 const NEW_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 const OLD_SIZE_COLUMN = '옷 사이즈';
 const NEW_SIZE_COLUMN = '새 단체티 사이즈';
+// 이미 신청한 사람이 다시 신청하면 새로 저장한 행을 이 색으로 채웁니다 (연한 주황).
+const RESUBMIT_COLOR = '#FCE4D6';
+// true로 바꾸면 같은 사람의 예전 행도 연한 회색으로 칠합니다. 기본은 예전 행을 그대로 둡니다.
+const MARK_PREVIOUS_ROWS = false;
+const PREVIOUS_COLOR = '#EDEDED';
 // 시트 1행 열 제목 (현재 시트 제목과 SETUP.md 제목을 모두 인식)
 const COLUMN_HEADERS = {
   submittedAt: ['접수시각', '접수시간'],
@@ -89,12 +94,18 @@ function doPost(e) {
         if (col < 0) throw new Error('missing-column:' + key);
         row[col] = values[key];
       });
+      // 같은 사람(이름+연락처, 또는 주민번호)이 이미 있는지 저장 전에 확인합니다.
+      const previousRows = findPreviousRows(sheet, headers, name, phone, rrn);
       const target = sheet.getRange(sheet.getLastRow() + 1, 1, 1, row.length);
       // 접수시간을 제외한 모든 칸을 텍스트로 저장합니다. 전화번호 앞자리 0이 사라지지 않고, 수식 문자(=, + 등)로 시작해도 실행되지 않습니다.
       target.setNumberFormat('@');
       const timeCol = headers.findIndex(h => COLUMN_HEADERS.submittedAt.includes(h)) + 1;
       sheet.getRange(target.getRow(), timeCol).setNumberFormat('yyyy-mm-dd hh:mm:ss');
       target.setValues([row]);
+      if (previousRows.length) {
+        target.setBackground(RESUBMIT_COLOR);
+        if (MARK_PREVIOUS_ROWS) previousRows.forEach(r => sheet.getRange(r, 1, 1, row.length).setBackground(PREVIOUS_COLOR));
+      }
     } finally {
       lock.releaseLock();
     }
@@ -103,6 +114,66 @@ function doPost(e) {
     console.error('Submission failed: ' + error.message);
     return resultPage('error', requestId);
   }
+}
+
+// 이름과 연락처가 모두 같거나, 주민번호가 같으면 같은 사람으로 봅니다. 찾은 행 번호(2행부터)를 돌려줍니다.
+function findPreviousRows(sheet, headers, name, phone, rrn) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const nameCol = headers.findIndex(h => COLUMN_HEADERS.name.includes(h));
+  const phoneCol = headers.findIndex(h => COLUMN_HEADERS.phone.includes(h));
+  const rrnCol = headers.findIndex(h => COLUMN_HEADERS.rrn.includes(h));
+  if (nameCol < 0 || phoneCol < 0) return [];
+  const data = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
+  const key = personKey(name, phone);
+  const rrnKey = digits(rrn);
+  const found = [];
+  data.forEach(function (r, i) {
+    const samePerson = personKey(r[nameCol], r[phoneCol]) === key;
+    const sameRrn = rrnCol >= 0 && rrnKey.length === 13 && digits(r[rrnCol]) === rrnKey;
+    if (samePerson || sameRrn) found.push(i + 2);
+  });
+  return found;
+}
+
+function personKey(name, phone) {
+  return String(name || '').replace(/\s/g, '') + '|' + digits(phone);
+}
+
+function digits(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+// 한 번만 직접 실행하는 함수: 지금 시트에 이미 있는 재신청 행(같은 사람의 두 번째 이후 행)을 색칠합니다.
+// 시트 값은 바꾸지 않고 배경색만 바꿉니다. 실행 기록에 칠한 행 번호가 나옵니다.
+function markExistingResubmits() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 3) return;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim());
+  const nameCol = headers.findIndex(h => COLUMN_HEADERS.name.includes(h));
+  const phoneCol = headers.findIndex(h => COLUMN_HEADERS.phone.includes(h));
+  const rrnCol = headers.findIndex(h => COLUMN_HEADERS.rrn.includes(h));
+  if (nameCol < 0 || phoneCol < 0) throw new Error('missing-column:name/phone');
+  const data = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
+  const seenPeople = {};
+  const seenRrn = {};
+  const marked = [];
+  data.forEach(function (r, i) {
+    const name = String(r[nameCol] || '').trim();
+    const phone = digits(r[phoneCol]);
+    if (!name || !phone) return;
+    const key = personKey(name, phone);
+    const rrnKey = rrnCol >= 0 ? digits(r[rrnCol]) : '';
+    const repeat = seenPeople[key] || (rrnKey.length === 13 && seenRrn[rrnKey]);
+    if (repeat) {
+      sheet.getRange(i + 2, 1, 1, headers.length).setBackground(RESUBMIT_COLOR);
+      marked.push(i + 2);
+    }
+    seenPeople[key] = true;
+    if (rrnKey.length === 13) seenRrn[rrnKey] = true;
+  });
+  console.log('재신청으로 색칠한 행: ' + (marked.length ? marked.join(', ') : '없음'));
 }
 
 // '새 단체티 사이즈' 열이 없으면 '옷 사이즈' 바로 오른쪽에 만들고, 그 열 번호를 돌려줍니다.
