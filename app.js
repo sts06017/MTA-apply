@@ -111,6 +111,7 @@ function showCompletion() {
   clearTimeout(responseTimer);
   pendingRequestId = null;
   form.reset();
+  lastAttendance = '';
   ['prayer', 'request'].forEach(name => { document.getElementById(name + '-count').textContent = '0'; });
   clearArrival();
   customGroup = false;
@@ -134,7 +135,7 @@ function showCompletion() {
 }
 
 // 완료 화면이 뜨는 시점(한국 시간)이 12월 14일 0시 이전이면 얼리버드 50,000원, 이후면 60,000원
-// 부분 참석은 소속과 상관없이 30,000원입니다.
+// 부분 참석은 소속과 상관없이 40,000원입니다.
 function updateFeeNotice(highSchool, partial) {
   const pill = document.getElementById('fee-pill');
   pill.classList.remove('part');
@@ -142,8 +143,8 @@ function updateFeeNotice(highSchool, partial) {
     pill.textContent = '부분 참석';
     pill.classList.remove('late', 'high');
     pill.classList.add('part');
-    document.getElementById('fee-amount').textContent = '30,000원';
-    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 부분 참석 참가비는 30,000원이에요.';
+    document.getElementById('fee-amount').textContent = '40,000원';
+    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 부분 참석 참가비는 40,000원이에요.';
     return;
   }
   if (highSchool) {
@@ -355,8 +356,7 @@ inputs.rrn.addEventListener('input', () => {
 });
 customGroupInput.addEventListener('input', () => { inputs.youthGroup.value = customGroupInput.value.trim(); clearStatus(); });
 // 임시로 선택할 수 없게 막아 둔 항목입니다. 다시 열려면 아래 목록을 비우면 됩니다. (예: { attendance: [], transport: [], sleep: [] })
-// 부분 참석 참가비가 확정될 때까지 부분 참석, 자차, 취침 안 함을 다시 막아 둡니다.
-const TEMP_DISABLED = { attendance: ['부분'], transport: ['자차'], sleep: ['취침 안 함'] };
+const TEMP_DISABLED = { attendance: [], transport: [], sleep: [] };
 
 document.querySelectorAll('[data-options-for] .option').forEach(button => {
   button.setAttribute('aria-pressed', 'false');
@@ -374,12 +374,44 @@ document.querySelectorAll('[data-options-for] .option').forEach(button => {
   });
 });
 
-// 토요일(1/23)만 부분 참석하는 경우에는 버스를 이용할 수 없습니다.
+// 토요일(1/23)만 부분 참석하는 경우에는 버스를 이용할 수 없습니다. 금·토 둘 다 고른 부분 참석은 막지 않습니다.
 function busBlocked() {
-  return inputs.attendance.value === '부분' && dayInputs.some(input => input.checked && input.value === '2027-01-23');
+  const checked = dayInputs.filter(input => input.checked).map(input => input.value);
+  return inputs.attendance.value === '부분' && checked.length === 1 && checked[0] === '2027-01-23';
+}
+
+// 취침은 금요일 밤 한 번뿐입니다. 금·토 모두 참석하면 '취침 안 함'을, 토요일만 참석하면 '취침'을 고를 수 없습니다.
+function sleepBlockedValue() {
+  const checked = dayInputs.filter(input => input.checked).map(input => input.value);
+  if (checked.length === 2) return '취침 안 함';
+  if (checked.length === 1 && checked[0] === '2027-01-23') return '취침';
+  return '';
+}
+
+const SLEEP_NOTES = {
+  '취침 안 함': '금·토 모두 참석하시면 금요일 밤은 수련원에서 지내므로 취침함만 선택할 수 있습니다.',
+  '취침': '토요일에만 오시면 수련원에서 주무시는 밤이 없어 취침 안 함만 선택할 수 있습니다.'
+};
+
+function syncSleep() {
+  const blockedValue = sleepBlockedValue();
+  document.querySelectorAll('[data-options-for="sleep"] .option').forEach(button => {
+    const blocked = button.dataset.value === blockedValue;
+    button.disabled = blocked;
+    button.setAttribute('aria-disabled', String(blocked));
+    if (blocked && inputs.sleep.value === button.dataset.value) {
+      inputs.sleep.value = '';
+      button.classList.remove('selected');
+      button.setAttribute('aria-pressed', 'false');
+    }
+  });
+  const note = document.getElementById('sleep-note');
+  note.hidden = !blockedValue;
+  note.textContent = SLEEP_NOTES[blockedValue] || '';
 }
 
 function syncTransport() {
+  syncSleep();
   const blocked = busBlocked();
   const bus = document.querySelector('[data-options-for="transport"] [data-value="버스"]');
   bus.disabled = blocked;
@@ -400,13 +432,16 @@ function syncDayButtons() {
   });
 }
 
+// 부분 참석은 하루 또는 이틀(금요일 저녁에 와서 토요일까지 있는 경우)을 고를 수 있습니다.
+let lastAttendance = '';
 function updateAttendance() {
   const value = inputs.attendance.value;
   if (value === '전') {
     dayInputs.forEach(input => { input.checked = true; });
-  } else if (value === '부분' && dayInputs.filter(input => input.checked).length !== 1) {
+  } else if (value === '부분' && lastAttendance !== '부분') {
     dayInputs.forEach(input => { input.checked = false; });
   }
+  lastAttendance = value;
   syncDayButtons();
   syncTransport();
 }
@@ -416,7 +451,6 @@ document.querySelectorAll('[data-day]').forEach(button => {
   button.addEventListener('click', () => {
     const input = dayInputs.find(item => item.value === button.dataset.day);
     const next = !input.checked;
-    if (inputs.attendance.value === '부분') dayInputs.forEach(item => { item.checked = false; });
     input.checked = next;
     syncDayButtons();
     syncTransport();
@@ -437,7 +471,7 @@ function renderSummary() {
   rows.push(['참석 날짜', dayInputs.filter(input => input.checked).map(input => Number(input.value.slice(-2)) + '일').join(', '), inputs.attendance.value === '부분' ? 'days' : 'attendance']);
   rows.push(['이동 수단', inputs.transport.value, 'transport']);
   if (inputs.transport.value === '자차') rows.push(['도착 예정', arrivalText(), 'arrival']);
-  rows.push(['취침 여부', inputs.sleep.value, 'sleep']);
+  rows.push(['취침 여부', inputs.sleep.value === '취침 안 함' ? '취침 안 함 (집회 이후 귀가)' : inputs.sleep.value, 'sleep']);
   rows.push(['단체티 사이즈', inputs.size.value, 'size']);
   rows.push(['기도제목', inputs.prayer.value.trim() || '입력 안 함', 'prayer']);
   rows.push(['요청사항', inputs.request.value.trim() || '입력 안 함', 'request']);
@@ -545,7 +579,7 @@ function validateStep(key) {
   if (key === 'attendance' && (!['전', '부분'].includes(inputs.attendance.value) || TEMP_DISABLED.attendance.includes(inputs.attendance.value))) return '참석 구분을 선택해 주세요.';
   if (key === 'days') {
     const count = dayInputs.filter(input => input.checked).length;
-    if (count !== 1) return '부분 참석 날짜를 하나 선택해 주세요.';
+    if (count < 1) return '참석하는 날짜를 선택해 주세요.';
   }
   if (key === 'transport') {
     if (!['자차', '버스'].includes(inputs.transport.value) || TEMP_DISABLED.transport.includes(inputs.transport.value)) return '이동 수단을 선택해 주세요.';
@@ -555,6 +589,7 @@ function validateStep(key) {
   if (key === 'arrival' && !/^\d{2}:\d{2}$/.test(inputs.arrival.value)) return '도착 예정 시간을 입력해 주세요.';
   if (key === 'size' && !SIZES.includes(inputs.size.value)) return '단체티 사이즈를 선택해 주세요.';
   if (key === 'sleep' && (!['취침', '취침 안 함'].includes(inputs.sleep.value) || TEMP_DISABLED.sleep.includes(inputs.sleep.value))) return '취침 여부를 선택해 주세요.';
+  if (key === 'sleep' && inputs.sleep.value && inputs.sleep.value === sleepBlockedValue()) return SLEEP_NOTES[inputs.sleep.value];
   if (key === 'phone' && !/^[0-9+() -]{9,20}$/.test(inputs.phone.value.trim())) return '연락처를 확인해 주세요.';
   if (key === 'review' && !inputs.consent.checked) return '개인정보 수집·이용 동의가 필요합니다.';
   return '';
