@@ -380,7 +380,26 @@ function busBlocked() {
   return inputs.attendance.value === '부분' && checked.length === 1 && checked[0] === '2027-01-23';
 }
 
+// 금·토 이틀 모두 참석하면 금요일 밤을 수련원에서 지내므로 '취침 안 함'을 고를 수 없습니다.
+function sleepNoBlocked() {
+  return dayInputs.filter(input => input.checked).length === 2;
+}
+
+function syncSleep() {
+  const blocked = sleepNoBlocked();
+  const no = document.querySelector('[data-options-for="sleep"] [data-value="취침 안 함"]');
+  no.disabled = blocked;
+  no.setAttribute('aria-disabled', String(blocked));
+  document.getElementById('sleep-note').hidden = !blocked;
+  if (blocked && inputs.sleep.value === '취침 안 함') {
+    inputs.sleep.value = '';
+    no.classList.remove('selected');
+    no.setAttribute('aria-pressed', 'false');
+  }
+}
+
 function syncTransport() {
+  syncSleep();
   const blocked = busBlocked();
   const bus = document.querySelector('[data-options-for="transport"] [data-value="버스"]');
   bus.disabled = blocked;
@@ -440,7 +459,7 @@ function renderSummary() {
   rows.push(['참석 날짜', dayInputs.filter(input => input.checked).map(input => Number(input.value.slice(-2)) + '일').join(', '), inputs.attendance.value === '부분' ? 'days' : 'attendance']);
   rows.push(['이동 수단', inputs.transport.value, 'transport']);
   if (inputs.transport.value === '자차') rows.push(['도착 예정', arrivalText(), 'arrival']);
-  rows.push(['취침 여부', inputs.sleep.value, 'sleep']);
+  rows.push(['취침 여부', inputs.sleep.value === '취침 안 함' ? '취침 안 함 (집회 이후 귀가)' : inputs.sleep.value, 'sleep']);
   rows.push(['단체티 사이즈', inputs.size.value, 'size']);
   rows.push(['기도제목', inputs.prayer.value.trim() || '입력 안 함', 'prayer']);
   rows.push(['요청사항', inputs.request.value.trim() || '입력 안 함', 'request']);
@@ -558,6 +577,7 @@ function validateStep(key) {
   if (key === 'arrival' && !/^\d{2}:\d{2}$/.test(inputs.arrival.value)) return '도착 예정 시간을 입력해 주세요.';
   if (key === 'size' && !SIZES.includes(inputs.size.value)) return '단체티 사이즈를 선택해 주세요.';
   if (key === 'sleep' && (!['취침', '취침 안 함'].includes(inputs.sleep.value) || TEMP_DISABLED.sleep.includes(inputs.sleep.value))) return '취침 여부를 선택해 주세요.';
+  if (key === 'sleep' && inputs.sleep.value === '취침 안 함' && sleepNoBlocked()) return '금·토 모두 참석하면 취침 안 함을 고를 수 없습니다.';
   if (key === 'phone' && !/^[0-9+() -]{9,20}$/.test(inputs.phone.value.trim())) return '연락처를 확인해 주세요.';
   if (key === 'review' && !inputs.consent.checked) return '개인정보 수집·이용 동의가 필요합니다.';
   return '';
