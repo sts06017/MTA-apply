@@ -135,7 +135,7 @@ function showCompletion() {
 }
 
 // 완료 화면이 뜨는 시점(한국 시간)이 12월 14일 0시 이전이면 얼리버드 50,000원, 이후면 60,000원
-// 부분 참석은 소속과 상관없이 30,000원입니다.
+// 부분 참석은 소속과 상관없이 40,000원입니다.
 function updateFeeNotice(highSchool, partial) {
   const pill = document.getElementById('fee-pill');
   pill.classList.remove('part');
@@ -143,8 +143,8 @@ function updateFeeNotice(highSchool, partial) {
     pill.textContent = '부분 참석';
     pill.classList.remove('late', 'high');
     pill.classList.add('part');
-    document.getElementById('fee-amount').textContent = '30,000원';
-    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 부분 참석 참가비는 30,000원이에요.';
+    document.getElementById('fee-amount').textContent = '40,000원';
+    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 부분 참석 참가비는 40,000원이에요.';
     return;
   }
   if (highSchool) {
