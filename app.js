@@ -355,8 +355,8 @@ inputs.rrn.addEventListener('input', () => {
 });
 customGroupInput.addEventListener('input', () => { inputs.youthGroup.value = customGroupInput.value.trim(); clearStatus(); });
 // 임시로 선택할 수 없게 막아 둔 항목입니다. 다시 열려면 아래 목록을 비우면 됩니다. (예: { attendance: [], transport: [], sleep: [] })
-// 부분 참석 참가비가 확정될 때까지 부분 참석과 취침 안 함을 다시 막아 둡니다.
-const TEMP_DISABLED = { attendance: ['부분'], transport: [], sleep: ['취침 안 함'] };
+// 부분 참석 참가비가 확정될 때까지 부분 참석, 자차, 취침 안 함을 다시 막아 둡니다.
+const TEMP_DISABLED = { attendance: ['부분'], transport: ['자차'], sleep: ['취침 안 함'] };
 
 document.querySelectorAll('[data-options-for] .option').forEach(button => {
   button.setAttribute('aria-pressed', 'false');
