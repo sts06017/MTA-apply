@@ -70,8 +70,8 @@ function doPost(e) {
     if (!days.length || days.some(day => !ALLOWED_DAYS.includes(day))) throw new Error('invalid');
     if (new Set(days).size !== days.length) throw new Error('invalid');
     if (attendance === '전' && days.length !== ALLOWED_DAYS.length) throw new Error('invalid');
-    if (attendance === '부분' && days.length !== 1) throw new Error('invalid');
-    if (attendance === '부분' && days[0] === '2027-01-23' && transport === '버스') throw new Error('invalid');
+    // 부분 참석은 하루 또는 이틀(금요일 저녁 도착 등)을 받습니다. 토요일 하루만 오는 경우만 버스를 막습니다.
+    if (attendance === '부분' && days.length === 1 && days[0] === '2027-01-23' && transport === '버스') throw new Error('invalid');
 
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = spreadsheet && spreadsheet.getSheetByName(SHEET_NAME);

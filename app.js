@@ -111,6 +111,7 @@ function showCompletion() {
   clearTimeout(responseTimer);
   pendingRequestId = null;
   form.reset();
+  lastAttendance = '';
   ['prayer', 'request'].forEach(name => { document.getElementById(name + '-count').textContent = '0'; });
   clearArrival();
   customGroup = false;
@@ -355,7 +356,7 @@ inputs.rrn.addEventListener('input', () => {
 });
 customGroupInput.addEventListener('input', () => { inputs.youthGroup.value = customGroupInput.value.trim(); clearStatus(); });
 // 임시로 선택할 수 없게 막아 둔 항목입니다. 다시 열려면 아래 목록을 비우면 됩니다. (예: { attendance: [], transport: [], sleep: [] })
-const TEMP_DISABLED = { attendance: [], transport: [], sleep: ['취침 안 함'] };
+const TEMP_DISABLED = { attendance: [], transport: [], sleep: [] };
 
 document.querySelectorAll('[data-options-for] .option').forEach(button => {
   button.setAttribute('aria-pressed', 'false');
@@ -373,9 +374,10 @@ document.querySelectorAll('[data-options-for] .option').forEach(button => {
   });
 });
 
-// 토요일(1/23)만 부분 참석하는 경우에는 버스를 이용할 수 없습니다.
+// 토요일(1/23)만 부분 참석하는 경우에는 버스를 이용할 수 없습니다. 금·토 둘 다 고른 부분 참석은 막지 않습니다.
 function busBlocked() {
-  return inputs.attendance.value === '부분' && dayInputs.some(input => input.checked && input.value === '2027-01-23');
+  const checked = dayInputs.filter(input => input.checked).map(input => input.value);
+  return inputs.attendance.value === '부분' && checked.length === 1 && checked[0] === '2027-01-23';
 }
 
 function syncTransport() {
@@ -399,13 +401,16 @@ function syncDayButtons() {
   });
 }
 
+// 부분 참석은 하루 또는 이틀(금요일 저녁에 와서 토요일까지 있는 경우)을 고를 수 있습니다.
+let lastAttendance = '';
 function updateAttendance() {
   const value = inputs.attendance.value;
   if (value === '전') {
     dayInputs.forEach(input => { input.checked = true; });
-  } else if (value === '부분' && dayInputs.filter(input => input.checked).length !== 1) {
+  } else if (value === '부분' && lastAttendance !== '부분') {
     dayInputs.forEach(input => { input.checked = false; });
   }
+  lastAttendance = value;
   syncDayButtons();
   syncTransport();
 }
@@ -415,7 +420,6 @@ document.querySelectorAll('[data-day]').forEach(button => {
   button.addEventListener('click', () => {
     const input = dayInputs.find(item => item.value === button.dataset.day);
     const next = !input.checked;
-    if (inputs.attendance.value === '부분') dayInputs.forEach(item => { item.checked = false; });
     input.checked = next;
     syncDayButtons();
     syncTransport();
@@ -544,7 +548,7 @@ function validateStep(key) {
   if (key === 'attendance' && (!['전', '부분'].includes(inputs.attendance.value) || TEMP_DISABLED.attendance.includes(inputs.attendance.value))) return '참석 구분을 선택해 주세요.';
   if (key === 'days') {
     const count = dayInputs.filter(input => input.checked).length;
-    if (count !== 1) return '부분 참석 날짜를 하나 선택해 주세요.';
+    if (count < 1) return '참석하는 날짜를 선택해 주세요.';
   }
   if (key === 'transport') {
     if (!['자차', '버스'].includes(inputs.transport.value) || TEMP_DISABLED.transport.includes(inputs.transport.value)) return '이동 수단을 선택해 주세요.';
