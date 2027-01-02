@@ -107,6 +107,7 @@ body.motion-ready .poster{animation:hero-in .85s .1s both}
 .info-card p.hs b{font-weight:900}.info-card p.hs em{font-style:normal;font-weight:900;color:#d63f06}
 .hs-tag{padding:2px 7px;border-radius:99px;background:var(--orange);color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.05em}
 .done-pill.high{background:#050344}
+.done-pill.part{background:#0b7a5c}
 .info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:380px){.info-grid{grid-template-columns:1fr}}
 

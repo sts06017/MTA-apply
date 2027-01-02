@@ -107,6 +107,7 @@ function trustedScriptOrigin(origin) {
 
 function showCompletion() {
   const highSchool = inputs.youthGroup.value === HIGH_SCHOOL;
+  const partial = inputs.attendance.value === '부분';
   clearTimeout(responseTimer);
   pendingRequestId = null;
   form.reset();
@@ -128,13 +129,23 @@ function showCompletion() {
   history.replaceState(null, '', location.pathname + location.search + '#complete');
   document.title = '신청 완료 · 2027 More Than Able';
   scrollToTop();
-  updateFeeNotice(highSchool);
+  updateFeeNotice(highSchool, partial);
   document.getElementById('complete-title').focus({ preventScroll: true });
 }
 
 // 완료 화면이 뜨는 시점(한국 시간)이 12월 14일 0시 이전이면 얼리버드 50,000원, 이후면 60,000원
-function updateFeeNotice(highSchool) {
+// 부분 참석은 소속과 상관없이 30,000원입니다.
+function updateFeeNotice(highSchool, partial) {
   const pill = document.getElementById('fee-pill');
+  pill.classList.remove('part');
+  if (partial) {
+    pill.textContent = '부분 참석';
+    pill.classList.remove('late', 'high');
+    pill.classList.add('part');
+    document.getElementById('fee-amount').textContent = '30,000원';
+    document.getElementById('fee-warn-note').textContent = '신청자 이름과 다르면 입금 확인이 어려워요. 부분 참석 참가비는 30,000원이에요.';
+    return;
+  }
   if (highSchool) {
     pill.textContent = '고등부';
     pill.classList.remove('late');
@@ -344,7 +355,7 @@ inputs.rrn.addEventListener('input', () => {
 });
 customGroupInput.addEventListener('input', () => { inputs.youthGroup.value = customGroupInput.value.trim(); clearStatus(); });
 // 임시로 선택할 수 없게 막아 둔 항목입니다. 다시 열려면 아래 목록을 비우면 됩니다. (예: { attendance: [], transport: [], sleep: [] })
-const TEMP_DISABLED = { attendance: ['부분'], transport: ['자차'], sleep: ['취침 안 함'] };
+const TEMP_DISABLED = { attendance: [], transport: [], sleep: ['취침 안 함'] };
 
 document.querySelectorAll('[data-options-for] .option').forEach(button => {
   button.setAttribute('aria-pressed', 'false');
